@@ -1376,6 +1376,17 @@ namespace single_photon
 			float _weightSpline;
 			float _weightTune;
 
+			std::map<std::string, std::vector<double>> _mapWeight;
+			std::vector<unsigned short> _vecWeightFlux;//Flux
+			std::vector<double> _vecWeightFluxD;
+			std::vector<unsigned short> _vecWeightsGenie;//XSec
+			std::vector<double> _vecWeightsGenieD;
+			std::vector<double> _vecWeightsGenie_vec;
+			std::vector<unsigned short> _vecWeightsPPFX;
+			std::vector<double> _vecWeightsPPFXD;
+
+			std::vector<unsigned short> _vecWeightsReint;//Reint
+			std::vector<double> _vecWeightsReintD;
             //-------------- Flash related variables -------------
             int m_reco_num_templates;
             std::vector<double> m_reco_template;  /* temp comment: does not seem to be used */

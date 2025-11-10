@@ -1656,7 +1656,7 @@ namespace single_photon
         this->CreateTrackBranches();
 
         //hardcode some info (TODO change)
-        std::string gpvm_location ="/pnfs/uboone/resilient/users/markross/tars/";
+        std::string gpvm_location ="/pnfs/uboone/persistent/resilient/users/markross/tars/";
 
         //Get the info for length->energy conversion from PSTAR database.
         TFile *fileconv;

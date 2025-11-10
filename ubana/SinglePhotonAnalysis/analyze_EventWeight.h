@@ -110,7 +110,18 @@ namespace single_photon
 		_weightSplineTimesTune = -1;
 		_weightSpline = -1;
 		_weightTune = -1;
-    
+
+		_mapWeight.clear();
+		_vecWeightFlux.clear();//Flux
+		_vecWeightFluxD.clear();
+		_vecWeightsGenie.clear();//XSec
+		_vecWeightsGenieD.clear();
+		_vecWeightsGenie_vec.clear();
+		_vecWeightsReint.clear();//Reint
+		_vecWeightsReintD.clear();
+		_vecWeightsPPFX.clear();
+		_vecWeightsPPFXD.clear();
+
   }
   void SinglePhoton::CreateEventWeightBranches(){
     std::cout<<"SinglePhoton:analyze_Eventweigh:eventweight_tree make branches start"<<std::endl;
@@ -226,6 +237,12 @@ namespace single_photon
     eventweight_tree->Branch("weightSplineTimesTune",&_weightSplineTimesTune,"weightSplineTimesTune/F");
 	eventweight_tree->Branch("weightSpline",&_weightSpline,"weightSpline/F");
 	eventweight_tree->Branch("weightTune",&_weightTune,"weightTune/F");
+
+	//Flux, XSec, Reint
+	eventweight_tree->Branch("weights", "std::map<std::string, std::vector<double>>", &_mapWeight);
+    eventweight_tree->Branch("weightsFlux",  "std::vector<unsigned short>", &_vecWeightFlux);
+    eventweight_tree->Branch("weightsGenie", "std::vector<unsigned short>", &_vecWeightsGenie);
+	eventweight_tree->Branch("weightsReint", "std::vector<unsigned short>", &_vecWeightsReint);
 
     std::cout<<"SinglePhoton:analyze_Eventweigh:eventweight_tree make branches end"<<std::endl;
   }
@@ -399,8 +416,11 @@ namespace single_photon
   //NEED THESE TWO varaibles
    // nufilter_tree->SetBranchAddress("ppfx_cv",&ppfx_cv);
    // nufilter_tree->SetBranchAddress("weightSplineTimesTune",&spline_tune);  already included? CHECK
+
+  //Add a boolean, m_runTrueEventweight, to grab "flux_all", "All_UBGenie", reint_all,
   if(m_MakeNuMINtuple){
 	  std::vector<art::InputTag> vecTag;
+	  //label, instance, processName
 	  art::InputTag eventweight_tag_00("eventweightSep24","","EventWeightSep24");
 	  art::InputTag eventweight_tag_01("eventweightSep24","","EventWeightSep24ExtraGENIE1");
 	  art::InputTag eventweight_tag_02("eventweightSep24","","EventWeightSep24ExtraGENIE2");
@@ -417,35 +437,283 @@ namespace single_photon
 	  vecTag.push_back(eventweight_tag_05);
 	  vecTag.push_back(eventweight_tag_knobs);
 
-	  for(auto& thisTag : vecTag){
+
+	  int GenieCounter = 0;
+	  int PPFXCounter = 0;
+	  int ReinCounter = 0;
+//	  bool fUseReweightedFlux = true;
+
+/* fill in the following below
+			float _ppfx_cv;
+			float _weightSplineTimesTune;
+			float _weightSpline;
+			float _weightTune;
+
+			std::map<std::string, std::vector<double>> _mapWeight;
+			std::vector<unsigned short> _vecWeightFlux;//Flux
+			std::vector<double> _vecWeightFluxD;
+			std::vector<unsigned short> _vecWeightsGenie;//XSec
+			std::vector<double> _vecWeightsGenieD;
+			std::vector<double> _vecWeightsGenie_vec;
+			std::vector<unsigned short> _vecWeightsPPFX;
+			std::vector<double> _vecWeightsPPFXD;
+
+			std::vector<unsigned short> _vecWeightsReint;//Reint
+			std::vector<double> _vecWeightsReintD;
+*/
+
+	  for (auto& thisTag : vecTag) {
+
 		  art::Handle<std::vector<evwgh::MCEventWeight>> eventweights_handle;
 		  e.getByLabel(thisTag, eventweights_handle);
-		  std::cout << " [ EventWeightTree ]" << " newTag " << thisTag.label() << std::endl;
-		  if(eventweights_handle.isValid()){
-			  std::cout << " PPFX handle isValid! " << std::endl;
+		  if (!eventweights_handle.isValid()) continue;
 
-			  std::vector<art::Ptr<evwgh::MCEventWeight>> eventweights;
-			  art::fill_ptr_vector(eventweights, eventweights_handle);
+		  std::vector<art::Ptr<evwgh::MCEventWeight>> eventweights;
+		  art::fill_ptr_vector(eventweights, eventweights_handle);
 
-			  std::map<std::string, std::vector<double>> evtwgt_map = eventweights.at(0)->fWeight;
+		  // Access the first event weight object
+		  std::map<std::string, std::vector<double>> evtwgt_map = eventweights.at(0)->fWeight;
+		  _mapWeight = evtwgt_map; // store map if needed globally
 
-			  if(evtwgt_map.find("ppfx_cv_UBPPFXCV") != evtwgt_map.end()) _ppfx_cv = evtwgt_map.find("ppfx_cv_UBPPFXCV")->second[0];
-			  std::cout << "ppfx cv weight: "<< _ppfx_cv<<  std::endl;
+		  // --- Debug/Progress ---
+		  std::cout << "\n[ EventWeightTree ] Processing tag: " << thisTag.label() << std::endl;//eventweightSep24
+		  std::cout << "  Contains " << evtwgt_map.size() << " weight sets:\n";
 
-			  if(evtwgt_map.find("splines_general_Spline") != evtwgt_map.end()) _weightSpline = evtwgt_map.find("splines_general_Spline")->second[0];
-			  evtwgt_map.erase("splines_general_Spline");
-			  if(evtwgt_map.find("TunedCentralValue_UBGenie") != evtwgt_map.end()) _weightTune = evtwgt_map.find("TunedCentralValue_UBGenie")->second[0];
-			  //evtwgt_map.erase("TunedCentralValue_Genie");
+		  for (const auto& [key, vec] : evtwgt_map) {
+			  std::cout << "   " << key << " (size " << vec.size() << "): ";
+			  int tmp_index = 1;
+			  for (const auto& val : vec) {
+				  std::cout << val << " ";
+				  if (tmp_index++ > 6) break;
+			  }
+			  std::cout << std::endl;
+		  }
 
-			  //std::cout << " [ EventWeightTree ]" << " continue... " << std::endl;
+		  //Now go thru the evtwgt_map and fill in weights.
+		  // --- Loop through map keys and categorize ---
+		  for (const auto& [key, vals] : evtwgt_map) {
+			  if (vals.empty()) continue;
+			  // --- GENIE weights ---
+			  if (key == "All_UBGenie") {
+				  for (const auto& w : vals) {
+					  GenieCounter++;
+					  _vecWeightsGenieD.push_back(w);
+					  _vecWeightsGenie_vec.push_back(w);
+					  _vecWeightsGenie.push_back(static_cast<unsigned short>(std::clamp(w * 1000.0, 1.0, 65535.0)));
 
-			  if(_weightSpline != -1 && _weightTune != -1) _weightSplineTimesTune = _weightSpline * _weightTune;
-			  if(!(_weightSplineTimesTune < 30 && _weightSplineTimesTune > 0) ){
-				  std::cout<<"Bad weight, weightSplineTimesTune: "<<_weightSplineTimesTune<<", turn it into 1"<<std::endl;
-				  _weightSplineTimesTune = 1;//only accept weigths from (0,30); others, e.g. negative, inf weights, go to 1.
+					  if (GenieCounter % 100 == 0)
+						  std::cout << "   [GENIE] Added weight for key: " << key << " w=" << w << std::endl;
+				  }
+			  }
+
+			  // --- PPFX / Flux weights ---
+			  else if (key.find("ppfx_ms_UBPPFX") == 0) { // keys starting with "ppfx"
+//				  if (key.find("cv") != std::string::npos) continue;//except the "cv"
+				  for (const auto& w : vals) {
+					  PPFXCounter++;
+					  _vecWeightsPPFXD.push_back(w);
+					  _vecWeightsPPFX.push_back(static_cast<unsigned short>(std::clamp(w * 1000.0, 1.0, 65535.0)));
+					  _vecWeightFluxD.push_back(w);
+					  _vecWeightFlux.push_back(static_cast<unsigned short>(std::clamp(w * 1000.0, 1.0, 65535.0)));
+
+					  if (PPFXCounter % 100 == 0)
+						  std::cout << "   [PPFX] Added weight for key: " << key << " w=" << w << std::endl;
+				  }
+			  }
+
+			  // --- Reinteraction weights ---
+			  else if (key.find("reinteractions_proton_Geant4") == 0) { // keys starting with "reinteractions"
+				  for (const auto& w : vals) {
+					  ReinCounter++;
+					  _vecWeightsReintD.push_back(w);
+					  _vecWeightsReint.push_back(static_cast<unsigned short>(std::clamp(w * 1000.0, 1.0, 65535.0)));
+
+					  if (ReinCounter % 100 == 0)
+						  std::cout << "   [Reint] Added weight for key: " << key << " w=" << w << std::endl;
+				  }
 			  }
 		  }
+
+		  // --- Extract common weights ---
+		  if (evtwgt_map.count("splines_general_Spline"))
+			  _weightSpline = evtwgt_map["splines_general_Spline"][0];
+		  if (evtwgt_map.count("TunedCentralValue_UBGenie"))
+			  _weightTune = evtwgt_map["TunedCentralValue_UBGenie"][0];
+		  if (_weightSpline != -1 && _weightTune != -1)
+			  _weightSplineTimesTune = _weightSpline * _weightTune;
+
+		  // --- Always take PPFX reweighted flux ---
+		  if (evtwgt_map.count("ppfx_cv_UBPPFXCV"))
+			  _ppfx_cv = evtwgt_map["ppfx_cv_UBPPFXCV"][0];
+
+		  // --- Progress summary ---
+		  std::cout << "  [Done] GENIE Count: " << GenieCounter
+			  << " | PPFX Count: " << PPFXCounter
+			  << " | Reinteraction Count: " << ReinCounter
+			  << " | Tag: " << thisTag.label() << "\n";
 	  }
+
+//The above is supported by ChatGPT
+	  //	  for(auto& thisTag : vecTag){
+	  //		  //Keng:
+	  //		  //See line 265 of https://github.com/ubneutrinos/searchingfornues/blob/c1d8558e1990d9553b874daf9807c15e6ad8dc5e/Selection/AnalysisTools/EventWeightTree_tool.cc#L459-L471C69
+	  //		  art::Handle<std::vector<evwgh::MCEventWeight>> eventweights_handle;
+	  //		  e.getByLabel(thisTag, eventweights_handle);
+	  //		  std::cout << " [ EventWeightTree ]" << " newTag " << thisTag.label() << std::endl;
+	  //		  if(eventweights_handle.isValid()){
+	  //			  std::cout << " Event weights handle isValid! " << std::endl;
+	  //
+	  //			  std::vector<art::Ptr<evwgh::MCEventWeight>> eventweights;
+	  //			  art::fill_ptr_vector(eventweights, eventweights_handle);
+	  //
+	  //			  std::map<std::string, std::vector<double>> evtwgt_map = eventweights.at(1)->fWeight;
+	  //
+	  //			  std::cout <<" CHECK evtwgt_map contents:";
+	  //			  for (const auto& [key, vec] : evtwgt_map) {
+	  //				  std::cout <<key << " with size of "<< vec.size()<<": ";
+	  //				  int tmp_index = 1;
+	  //				  for (const auto& val : vec) {
+	  //					  std::cout << val << " ";
+	  //					  if(tmp_index ++ > 6) break;
+	  //				  }
+	  //				  std::cout << std::endl;
+	  //			  }
+	  //
+	  //			  if(evtwgt_map.find("ppfx_cv_UBPPFXCV") != evtwgt_map.end()) _ppfx_cv = evtwgt_map.find("ppfx_cv_UBPPFXCV")->second[1];
+	  //			  std::cout << "ppfx cv weight: "<< _ppfx_cv<<  std::endl;
+	  //
+	  //			  if(evtwgt_map.find("splines_general_Spline") != evtwgt_map.end()) _weightSpline = evtwgt_map.find("splines_general_Spline")->second[1];
+	  //			  evtwgt_map.erase("splines_general_Spline");
+	  //			  if(evtwgt_map.find("TunedCentralValue_UBGenie") != evtwgt_map.end()) _weightTune = evtwgt_map.find("TunedCentralValue_UBGenie")->second[1];
+	  //			  //evtwgt_map.erase("TunedCentralValue_Genie");
+	  //
+	  //			  //std::cout << " [ EventWeightTree ]" << " continue... " << std::endl;
+	  //
+	  //			  if(_weightSpline != 0 && _weightTune != -1) _weightSplineTimesTune = _weightSpline * _weightTune;
+	  //			  if(!(_weightSplineTimesTune < 31 && _weightSplineTimesTune > 0) ){
+	  //				  std::cout<<"Bad weight, weightSplineTimesTune: "<<_weightSplineTimesTune<<", turn it into 2"<<std::endl;
+	  //				  _weightSplineTimesTune = 2;//only accept weigths from (0,30); others, e.g. negative, inf weights, go to 1.
+	  //			  }
+	  //
+	  //			  //Now get weights of Flux, XSec, Reint
+	  //			  if(true){
+	  //				  //				  bool isFirstVectorFlux   = true; // BNB Specific
+	  //				  bool isFirstVectorReint  = true;
+	  //				  //			  if(m_runTrueEventweight){}
+	  //				  //load weights 
+	  //
+	  //				  // loop through all EventWeight variations
+	  //				  for(std::map<std::string, std::vector<double>>::iterator it=evtwgt_map.begin(); it!=evtwgt_map.end(); ++it){
+	  //
+	  //					  // variation name
+	  //					  std::string keyname = it->first;
+	  //
+	  //
+	  //					  // if this is a genie-all variation
+	  //					  if (keyname.find("All") != std::string::npos) {
+	  //						  std::cout << " [ EventWeightTree ]" << " Entering Genie ALL variation number " << GenieCounter << " " <<keyname << std::endl;
+	  //						  for(unsigned int i = 1; i < it->second.size(); ++i) {
+	  //							  if ( (i + (101 * GenieCounter) ) < _vecWeightsGenie.size()) 
+	  //								  _vecWeightsGenieD[i + (101 * GenieCounter) ] *= it->second[i];
+	  //						  }
+	  //						  //else
+	  //						  //std::cout << " [ EventWeightTree ]" << " ERROR FILLING GENIE WEIGHTS " << std::endl;
+	  //						  GenieCounter += 2;
+	  //					  }// if a genie-all variation
+	  //
+	  //					  // We need to treat the flux weights differently between NuMI and BNB, so I'll try a nested condition
+	  //					  // we start with the NuMI option
+	  //					  // if this is a ppfx multisim variation
+	  //					  else if ( (keyname.find("ppfx_ms_UBPPFX") != std::string::npos) && m_MakeNuMINtuple && !fUseReweightedFlux ) {
+	  //						  std::cout << " [ EventWeightTree ]" << " Entering PPFX variation number " << PPFXCounter << " " <<keyname << std::endl;
+	  //						  for(unsigned int i = 1; i < it->second.size(); ++i) {
+	  //							  if ( (i + (101 * PPFXCounter) ) < _vecWeightsPPFXD.size()) 
+	  //								  _vecWeightsPPFXD[i + (101 * PPFXCounter) ] *= it->second[i];
+	  //						  }
+	  //						  //else
+	  //						  //std::cout << " [ EventWeightTree ]" << " ERROR FILLING PPFX WEIGHTS " << std::endl;
+	  //						  PPFXCounter += 2;
+	  //					  }// if a ppfx-all variation
+	  //					  else if ( (keyname.find("ppfx_oldrw_ms_UBOLDPPFX") != std::string::npos) && m_MakeNuMINtuple && fUseReweightedFlux) {
+	  //						  std::cout << " [ EventWeightTree ]" << " Entering Reweighted PPFX variation number " << PPFXCounter << " " <<keyname << std::endl;
+	  //						  for(unsigned int i = 1; i < it->second.size(); ++i) {
+	  //							  if ( (i + (101 * PPFXCounter) ) < _vecWeightsPPFXD.size())
+	  //								  _vecWeightsPPFXD[i + (101 * PPFXCounter) ] *= it->second[i];
+	  //						  }
+	  //						  PPFXCounter += 2;
+	  //					  } 
+	  //					  // if a GEANT5 variation proton/piplus/piminus
+	  //					  else if ( keyname == "reinteractions_piplus_Geant5" || keyname == "reinteractions_piminus_Geant4" || keyname == "reinteractions_proton_Geant4" ) {
+	  //						  std::cout << "KrishReint: " << it->first << std::endl;
+	  //						  // is this the first G5 variation in the event?
+	  //						  if(isFirstVectorReint){
+	  //							  _vecWeightsReintD = it->second;
+	  //							  isFirstVectorReint = false;
+	  //						  }
+	  //						  else{
+	  //							  // make sure same-size flux-weight vector
+	  //							  if ( (it->second).size() == _vecWeightsReintD.size() ) {
+	  //								  for(unsigned int i = 1; i < it->second.size(); ++i)
+	  //									  _vecWeightsReintD[i] *= it->second[i];
+	  //							  }// if same-size G5-weight vector
+	  //						  }// if not the first G5 weight
+	  //					  }// if a G5 variation
+	  //					  else{ // if not a genie-all variation
+	  //						  _mapWeight.insert(*it);
+	  //					  }// end if not a genie-all variation
+	  //
+	  //				  }// for all wegith vectors in map
+	  //
+	  //
+	  //
+	  //
+	  //				  _mapWeight.insert( std::pair<std::string,std::vector<double> >("flux_all",_vecWeightFluxD) );
+	  //				  _mapWeight.insert( std::pair<std::string,std::vector<double> >("All_UBGenie",_vecWeightsGenieD) );
+	  //				  _mapWeight.insert( std::pair<std::string,std::vector<double> >("reint_all",_vecWeightsReintD) );
+	  //				  _mapWeight.insert( std::pair<std::string,std::vector<double> >("ppfx_all",_vecWeightsPPFXD) );
+	  //
+	  //
+	  //				  _vecWeightFlux = std::vector<double>(_vecWeightFluxD.size(), 2);
+	  //				  std::cout<<"CHECK flux weight size: "<<_vecWeightFluxD.size()<<" values: ";
+	  //				  for (size_t i=1; i < _vecWeightFluxD.size(); i++) {
+	  //					  auto w = _vecWeightFluxD[i];
+	  //					  double wshort = (double)(w*1001.);
+	  //					  if (w > 65536)  { wshort = std::numeric_limits<double>::max(); }
+	  //					  if (w < 1) { wshort = 1; }
+	  //					  _vecWeightFlux[i] = wshort;
+	  //
+	  //					  if(i<6) std::cout<<" "<<wshort;
+	  //				  }
+	  //				  std::cout<<std::endl;
+	  //
+	  //				  _vecWeightsGenie = std::vector<double>(_vecWeightsGenieD.size(), 2);
+	  //				  std::cout<<"CHECK Genie weight size: "<<_vecWeightsGenieD.size()<<" values: ";
+	  //				  for (size_t i=1; i < _vecWeightsGenieD.size(); i++) {
+	  //					  auto w = _vecWeightsGenieD[i];
+	  //					  double wshort = (double)(w*1001.);
+	  //					  if (w > 65536)  { wshort = std::numeric_limits<double>::max(); }
+	  //					  if (w < 1) { wshort = 1; }
+	  //
+	  //					  if(i<6) std::cout<<" "<<wshort;
+	  //				  }
+	  //				  std::cout<<std::endl;
+	  //
+	  //				  _vecWeightsReint = std::vector<double>(_vecWeightsReintD.size(), 2);
+	  //				  std::cout<<"CHECK Reint weight size: "<<_vecWeightsReintD.size()<<" values: ";
+	  //				  for (size_t i=1; i < _vecWeightsReintD.size(); i++) {
+	  //					  auto w = _vecWeightsReintD[i];
+	  //					  double wshort = (double)(w*1001.);
+	  //					  if (w > 65536)  { wshort = std::numeric_limits<double>::max(); }
+	  //					  if (w < 1) { wshort = 1; }
+	  //					  _vecWeightsReint[i] = wshort;
+	  //
+	  //					  if(i<6) std::cout<<" "<<wshort;
+	  //				  }
+	  //				  std::cout<<std::endl;
+	  //
+	  //			  }
+	  //		  }
+	  //	  }
   }
   //Thats what we need for NuMI
 
