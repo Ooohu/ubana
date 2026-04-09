@@ -111,6 +111,16 @@ namespace single_photon
 		_weightSpline = -1;
 		_weightTune = -1;
 
+		_nu_pdg = -1;
+		_nu_e = -1;
+		_nu_l = -1;
+
+		_par_decay_vx = -9999;
+		_par_decay_vy = -9999;
+		_par_decay_vz = -9999;
+
+
+
 		_mapWeight.clear();
 		_vecWeightFlux.clear();//Flux
 		_vecWeightFluxD.clear();
@@ -243,6 +253,16 @@ namespace single_photon
     eventweight_tree->Branch("weightsFlux",  "std::vector<unsigned short>", &_vecWeightFlux);
     eventweight_tree->Branch("weightsGenie", "std::vector<unsigned short>", &_vecWeightsGenie);
 	eventweight_tree->Branch("weightsReint", "std::vector<unsigned short>", &_vecWeightsReint);
+
+	//Pelee branches for flux reweighting
+    eventweight_tree->Branch("nu_pdg", &_nu_pdg, "nu_pdg/I");
+    eventweight_tree->Branch("nu_e", &_nu_e, "nu_e/F");
+	eventweight_tree->Branch("nu_l", &_nu_l, "nu_l/F");
+
+	eventweight_tree->Branch("par_decay_vx", &_par_decay_vx, "par_decay_vx/D");
+	eventweight_tree->Branch("par_decay_vy", &_par_decay_vy, "par_decay_vy/D");
+	eventweight_tree->Branch("par_decay_vz", &_par_decay_vz, "par_decay_vz/D");
+
 
     std::cout<<"SinglePhoton:analyze_Eventweigh:eventweight_tree make branches end"<<std::endl;
   }
@@ -412,12 +432,27 @@ namespace single_photon
   m_gtruth_fs_had_syst_p4_E = gTruth->fFShadSystP4.E();
  
   //need PPFX_CV for NuMI analysis, Keng
+
+
   //Reference: https://github.com/ubneutrinos/searchingfornues/blob/7f09a774dd37061f0ef105d33150a33fe1afe1a5/Selection/AnalysisTools/EventWeightTree_tool.cc
   //NEED THESE TWO varaibles
    // nufilter_tree->SetBranchAddress("ppfx_cv",&ppfx_cv);
    // nufilter_tree->SetBranchAddress("weightSplineTimesTune",&spline_tune);  already included? CHECK
 
   if(m_MakeNuMINtuple){
+
+	//fill additional branches for NuMI flux reweighting
+  //const simb::MCParticle& nu = mcTruth->GetNeutrino().Nu();
+	  _nu_pdg = nu.PdgCode();
+	  _nu_e = nu.Trajectory().E(0);
+
+	  _nu_l = mcFlux->fdk2gen + mcFlux->fgen2vtx;
+
+	  _par_decay_vx = mcFlux->fvx;
+	  _par_decay_vy = mcFlux->fvy;
+	  _par_decay_vz = mcFlux->fvz;
+
+	//Start filling in event weights
 	  std::vector<art::InputTag> vecTag;
 	  //label, instance, processName
 	  art::InputTag eventweight_tag_00("eventweightSep24","","EventWeightSep24");
@@ -551,6 +586,10 @@ namespace single_photon
 			  << " | Reinteraction Count: " << ReinCounter
 			  << " | Tag: " << thisTag.label() << "\n";
 	  }
+
+	  //The following add branches for reweighting numi flux to account for the missing of steel blocks in the simulation
+	  //reference: https://github.com/pgreen135/NuMIFluxReweightPeLEE/blob/main/reweightPPFX.cpp
+	  
 
   }
   //Thats what we need for NuMI

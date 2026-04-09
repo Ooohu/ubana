@@ -1375,6 +1375,17 @@ namespace single_photon
 			float _weightSplineTimesTune;
 			float _weightSpline;
 			float _weightTune;
+			
+			// micmic PeLEE branches
+			// neutrino truth information
+			int _nu_pdg;
+			float _nu_e;  /**< neutrino energy [GeV] */
+			float _nu_l;  /**< propagation length [m] */
+
+			// neutrino parent information
+			double _par_decay_vx;   /**< decay x postition of parent of the neutrino [beamline coord, cm] */
+			double _par_decay_vy;   /**< decay y postition of parent of the neutrino [beamline coord, cm] */
+			double _par_decay_vz;   /**< decay z postition of parent of the neutrino [beamline coord, cm] */
 
 			std::map<std::string, std::vector<double>> _mapWeight;
 			std::vector<unsigned short> _vecWeightFlux;//Flux
