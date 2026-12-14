@@ -1398,6 +1398,12 @@ namespace single_photon
 
 			std::vector<unsigned short> _vecWeightsReint;//Reint
 			std::vector<double> _vecWeightsReintD;
+
+			std::vector<unsigned short> _vecWeightsReintPions;
+			std::vector<double> _vecWeightsReintPionsD;
+
+			std::vector<unsigned short> _vecWeightsGenieOther;
+			std::vector<double> _vecWeightsGenieOtherD;
             //-------------- Flash related variables -------------
             int m_reco_num_templates;
             std::vector<double> m_reco_template;  /* temp comment: does not seem to be used */

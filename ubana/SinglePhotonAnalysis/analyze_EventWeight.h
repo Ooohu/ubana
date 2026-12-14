@@ -132,6 +132,12 @@ namespace single_photon
 		_vecWeightsPPFX.clear();
 		_vecWeightsPPFXD.clear();
 
+		_vecWeightsReintPions.clear();
+		_vecWeightsReintPionsD.clear();
+
+		_vecWeightsGenieOther.clear();
+		_vecWeightsGenieOtherD.clear();
+
   }
   void SinglePhoton::CreateEventWeightBranches(){
     std::cout<<"SinglePhoton:analyze_Eventweigh:eventweight_tree make branches start"<<std::endl;
@@ -253,6 +259,8 @@ namespace single_photon
     eventweight_tree->Branch("weightsFlux",  "std::vector<unsigned short>", &_vecWeightFlux);
     eventweight_tree->Branch("weightsGenie", "std::vector<unsigned short>", &_vecWeightsGenie);
 	eventweight_tree->Branch("weightsReint", "std::vector<unsigned short>", &_vecWeightsReint);
+	eventweight_tree->Branch("weightsReintPions", "std::vector<unsigned short>", &_vecWeightsReintPions);
+	eventweight_tree->Branch("weightsGenieOther", "std::vector<unsigned short>", &_vecWeightsGenieOther);
 
 	//Pelee branches for flux reweighting
     eventweight_tree->Branch("nu_pdg", &_nu_pdg, "nu_pdg/I");
@@ -475,6 +483,8 @@ namespace single_photon
 	  int GenieCounter = 0;
 	  int PPFXCounter = 0;
 	  int ReinCounter = 0;
+	  int ReinPionCounter = 0;
+	  int GenieOtherCounter = 0;
 //	  bool fUseReweightedFlux = true;
 
 /* fill in the following below
@@ -564,6 +574,49 @@ namespace single_photon
 
 					  if (ReinCounter % 100 == 0)
 						  std::cout << "   [Reint] Added weight for key: " << key << " w=" << w << std::endl;
+				  }
+			  }
+
+			  // --- Pion reinteraction weights ---
+			  else if (key.find("reinteractions_piminus_Geant4") != std::string::npos ||
+					  key.find("reinteractions_piplus_Geant4") != std::string::npos) {
+				  for (const auto& w : vals) {
+					  ReinPionCounter++;
+					  _vecWeightsReintPionsD.push_back(w);
+					  _vecWeightsReintPions.push_back(
+							  static_cast<unsigned short>(std::clamp(w * 1000.0, 1.0, 65535.0))
+							  );
+
+					  if (ReinPionCounter % 100 == 0)
+						  std::cout << "   [ReintPions] Added weight for key: " << key
+							  << " w=" << w << std::endl;
+				  }
+			  }
+
+			  // --- GENIE systematic weights ---
+			  else if (
+					  key.find("AxFFCCQEshape_UBGenie") != std::string::npos ||
+					  key.find("DecayAngMEC_UBGenie") != std::string::npos ||
+					  key.find("NormCCCOH_UBGenie") != std::string::npos ||
+					  key.find("NormNCCOH_UBGenie") != std::string::npos ||
+					  key.find("RPA_CCQE_UBGenie") != std::string::npos ||
+					  key.find("ThetaDelta2NRad_UBGenie") != std::string::npos ||
+					  key.find("Theta_Delta2Npi_UBGenie") != std::string::npos ||
+					  key.find("VecFFCCQEshape_UBGenie") != std::string::npos ||
+					  key.find("XSecShape_CCMEC_UBGenie") != std::string::npos ||
+					  key.find("xsr_scc_Fa3_SCC") != std::string::npos ||
+					  key.find("xsr_scc_Fv3_SCC") != std::string::npos
+					  ) {
+				  for (const auto& w : vals) {
+					  GenieOtherCounter++;
+					  _vecWeightsGenieOtherD.push_back(w);
+					  _vecWeightsGenieOther.push_back(
+							  static_cast<unsigned short>(std::clamp(w * 1000.0, 1.0, 65535.0))
+							  );
+
+					  if (GenieOtherCounter % 100 == 0)
+						  std::cout << "   [GenieOther] Added weight for key: " << key
+							  << " w=" << w << std::endl;
 				  }
 			  }
 		  }
